@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BacLive 2028 — Simulateur &amp; Scénarios Bac Général</title>
+
+  <!-- Balises PWA / Mobile (prêt pour GitHub Pages & "Ajouter à l'écran d'accueil") -->
+  <meta name="description" content="Simulateur temps réel, comparateur de scénarios et matrice d'objectifs pour le Baccalauréat Général 2028." />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BacLive 2028" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='34'%3EB%3C/text%3E%3C/svg%3E" />
+
+  <!-- Police Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Curseurs (range sliders) soignés en mode clair et sombre */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.3);
+    }
+    .dark input[type="range"]::-webkit-slider-runnable-track {
+      background: rgba(148, 163, 184, 0.22);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 20px;
+      width: 20px;
+      border-radius: 9999px;
+      background: #4f46e5;
+      border: 3px solid #e0e7ff;
+      margin-top: -6.5px;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    .dark input[type="range"]::-webkit-slider-thumb {
+      background: #6366f1;
+    }
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+    /* Masquer les flèches natives sur input number */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* Marge inférieure mobile pour la barre de navigation fixe */
+    .pb-safe {
+      padding-bottom: max(5.75rem, calc(4.5rem + env(safe-area-inset-bottom)));
+    }
+    .nav-bottom-safe {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/25 min-h-screen overflow-x-hidden transition-colors duration-200">
+
+  <!-- Conteneur de notifications Toast (remplace alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Input fichier caché pour l'import JSON -->
+  <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- EN-TÊTE FIXE (STICKY) : MOYENNE, MENTION, POINTS & NAVIGATION DESKTOP -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800/80 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 pt-3 pb-3">
+      <!-- Ligne principale -->
+      <div class="flex items-start sm:items-center justify-between gap-3">
+        <!-- Logo + Infos points -->
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-600 text-white font-extrabold text-sm shadow-sm shadow-indigo-600/30 shrink-0">B</span>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+              BacLive <span class="text-indigo-600 dark:text-indigo-400">2028</span>
+            </h1>
+            <button
+              type="button"
+              id="btn-theme-toggle"
+              aria-label="Basculer le thème clair/sombre"
+              class="ml-1 p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              <!-- Icône Soleil (mode sombre actif) -->
+              <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+              <!-- Icône Lune (mode clair actif) -->
+              <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <span id="header-points-text" class="font-medium tabular-nums">0,0 / 2000 pts</span>
+            <span class="text-slate-300 dark:text-slate-700">•</span>
+            <span id="header-next-mention" class="font-semibold text-indigo-600 dark:text-indigo-400">Calcul...</span>
+          </div>
+        </div>
+
+        <!-- Note finale + Badge Mention -->
+        <div class="flex flex-col items-end shrink-0">
+          <div class="flex items-baseline gap-0.5">
+            <span id="header-final-grade" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">--,--</span>
+            <span class="text-xs sm:text-sm font-semibold text-slate-400">/20</span>
+          </div>
+          <span id="mention-badge" class="mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors">
+            Calcul...
+          </span>
+        </div>
+      </div>
+
+      <!-- Barre de progression visuelle avec repères -->
+      <div class="mt-2.5">
+        <div class="relative h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="header-progress-bar" class="h-full rounded-full transition-all duration-300 ease-out bg-indigo-500" style="width: 0%;"></div>
+          <div class="absolute inset-y-0 left-[40%] w-px bg-white/70 dark:bg-slate-950/70" title="8/20 (Rattrapage)"></div>
+          <div class="absolute inset-y-0 left-[50%] w-0.5 bg-slate-900/50 dark:bg-white/70" title="10/20 (Admis)"></div>
+          <div class="absolute inset-y-0 left-[60%] w-px bg-white/70 dark:bg-slate-950/70" title="12/20 (Assez Bien)"></div>
+          <div class="absolute inset-y-0 left-[70%] w-px bg-white/70 dark:bg-slate-950/70" title="14/20 (Bien)"></div>
+          <div class="absolute inset-y-0 left-[80%] w-px bg-white/70 dark:bg-slate-950/70" title="16/20 (Très Bien)"></div>
+          <div class="absolute inset-y-0 left-[90%] w-px bg-white/70 dark:bg-slate-950/70" title="18/20 (Félicitations)"></div>
+        </div>
+        <div class="relative h-3.5 mt-0.5 text-[10px] font-medium text-slate-400 dark:text-slate-500 select-none">
+          <span class="absolute left-[40%] -translate-x-1/2">8</span>
+          <span class="absolute left-[50%] -translate-x-1/2 text-slate-700 dark:text-slate-300 font-bold">10</span>
+          <span class="absolute left-[60%] -translate-x-1/2">12</span>
+          <span class="absolute left-[70%] -translate-x-1/2">14</span>
+          <span class="absolute left-[80%] -translate-x-1/2">16</span>
+          <span class="absolute left-[90%] -translate-x-1/2">18</span>
+        </div>
+      </div>
+
+      <!-- Navigation Desktop / Tablette -->
+      <nav class="hidden md:grid grid-cols-3 gap-2 mt-2.5 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+        <button type="button" data-tab="notes" class="tab-btn-desktop py-2 px-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+          <span>1. Mes Notes</span>
+        </button>
+        <button type="button" data-tab="scenarios" class="tab-btn-desktop py-2 px-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+          <span>2. Scénarios</span>
+        </button>
+        <button type="button" data-tab="objectifs" class="tab-btn-desktop py-2 px-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+          <span>3. Objectifs &amp; Matrice</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENU PRINCIPAL DES 3 ONGLETS                                       -->
+  <!-- ===================================================================== -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 pb-safe md:pb-12">
+    <section id="tab-notes" class="space-y-6"></section>
+    <section id="tab-scenarios" class="space-y-6 hidden"></section>
+    <section id="tab-objectifs" class="space-y-6 hidden"></section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- BARRE DE NAVIGATION MOBILE FIXE EN BAS                                -->
+  <!-- ===================================================================== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 nav-bottom-safe">
+    <div class="grid grid-cols-3 gap-1 max-w-md mx-auto">
+      <button type="button" data-tab="notes" class="tab-btn-mobile flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        <span class="text-[11px] font-semibold">Mes Notes</span>
+      </button>
+      <button type="button" data-tab="scenarios" class="tab-btn-mobile flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span class="text-[11px] font-semibold">Scénarios</span>
+      </button>
+      <button type="button" data-tab="objectifs" class="tab-btn-mobile flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+        </svg>
+        <span class="text-[11px] font-semibold">Objectifs</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Listes de suggestions (datalist) pour noms de spécialités et options -->
+  <datalist id="specialty-suggestions">
+    <option value="Mathématiques"></option>
+    <option value="Physique-Chimie"></option>
+    <option value="NSI"></option>
+    <option value="SVT"></option>
+    <option value="SES"></option>
+    <option value="HGGSP"></option>
+    <option value="HLP"></option>
+    <option value="LLCE Anglais"></option>
+    <option value="Sciences de l'Ingénieur"></option>
+    <option value="Arts"></option>
+    <option value="Biologie-Écologie"></option>
+  </datalist>
+  <datalist id="option-suggestions">
+    <option value="Maths Expertes"></option>
+    <option value="Maths Complémentaires"></option>
+    <option value="LVC"></option>
+    <option value="Arts"></option>
+    <option value="EPS (Option)"></option>
+    <option value="DGEMC"></option>
+    <option value="Latin / Grec (LCA)"></option>
+    <option value="Section Européenne"></option>
+  </datalist>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIQUE APPLICATIVE : MOTEUR BAC 2028, SCÉNARIOS, OBJECTIFS & MATRICE -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'baclive_2028_v2_state';
+      const THEME_KEY = 'baclive_2028_theme';
+      const MATRIX_VALUES = [6, 8, 10, 12, 14, 16, 18, 20];
+
+      // =====================================================================
+      // ÉTAT PAR DÉFAUT & PERSISTANCE
+      // =====================================================================
+      function getDefaultState() {
+        return {
+          activeTab: 'notes',
+          // Noms des 3 spécialités (éditables)
+          specialtyNames: ['Mathématiques', 'NSI', 'Physique-Chimie'],
+          // Index (0, 1 ou 2) de la spécialité abandonnée en fin de 1ère (coef 8)
+          droppedSpeIndex: 2,
+          // Toutes les notes de base (sur 20)
+          grades: {
+            // Contrôle continu 1ère & Terminale (40 coefs avec spé abandonnée)
+            hg1: 14.0,
+            hgT: 14.0,
+            lva1: 15.0,
+            lvaT: 15.0,
+            lvb1: 13.0,
+            lvbT: 13.0,
+            ensSci1: 14.0,
+            ensSciT: 14.0,
+            emc1: 15.5,
+            emcT: 15.5,
+            epsT: 14.5,
+            // Spécialités (coef 8 si abandonnée, coef 16 si gardée)
+            spe0: 14.5,
+            spe1: 16.0,
+            spe2: 12.5,
+            // Épreuves anticipées (1ère)
+            frEcrit: 13.0,
+            frOral: 14.0,
+            mathsAnt: 14.5,
+            // Épreuves terminales
+            philo: 12.0,
+            grandOral: 14.0,
+          },
+          // Options facultatives (max 2) : { id, name, coef: 2|4, grade }
+          options: [],
+
+          // Onglet 2 : Scénarios enregistrés
+          scenarios: [],
+          editingScenarioId: null,
+
+          // Onglet 3 : État du calculateur d'objectif & matrice croisée
+          goalTarget: 14.0,
+          goalSelectedKeys: ['spe0', 'spe1', 'philo', 'grandOral'],
+          crossSubjectA: 'spe0',
+          crossSubjectB: 'spe1',
+          crossTarget: 14.0,
+          crossValueA: 14.5,
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = getDefaultState();
+          return {
+            ...def,
+            ...parsed,
+            specialtyNames:
+              Array.isArray(parsed.specialtyNames) && parsed.specialtyNames.length === 3
+                ? parsed.specialtyNames
+                : def.specialtyNames,
+            grades: { ...def.grades, ...(parsed.grades || {}) },
+            options: Array.isArray(parsed.options) ? parsed.options.slice(0, 2) : [],
+            scenarios: Array.isArray(parsed.scenarios) ? parsed.scenarios : [],
+            goalSelectedKeys: Array.isArray(parsed.goalSelectedKeys)
+              ? parsed.goalSelectedKeys
+              : def.goalSelectedKeys,
+          };
+        } catch (err) {
+          console.error('Erreur chargement localStorage :', err);
+          return getDefaultState();
+        }
+      }
+
+      let state = loadState();
+      let resetConfirmPending = false;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Erreur sauvegarde localStorage :', err);
+        }
+      }
+
+      // =====================================================================
+      // GESTION DU THÈME CLAIR / SOMBRE
+      // =====================================================================
+      function initTheme() {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      }
+
+      // =====================================================================
+      // UTILITAIRES
+      // =====================================================================
+      function clampGrade(val) {
+        const n = parseFloat(String(val).replace(',', '.'));
+        if (Number.isNaN(n)) return 0;
+        return Math.min(20, Math.max(0, Math.round(n * 100) / 100));
+      }
+
+      function formatFr(num, decimals = 2) {
+        return Number(num).toFixed(decimals).replace('.', ',');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(message, type = 'indigo') {
+        const container = document.getElementById('toast-container');
+        const styles = {
+          indigo: 'bg-indigo-600 border-indigo-400/50 text-white',
+          emerald: 'bg-emerald-600 border-emerald-400/50 text-white',
+          amber: 'bg-amber-600 border-amber-400/50 text-white',
+          rose: 'bg-rose-600 border-rose-400/50 text-white',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-medium transition-all duration-300 ${styles[type] || styles.indigo}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
+      }
+
+      // =====================================================================
+      // MOTEUR EXACT DU BACCALAURÉAT GÉNÉRAL 2028 (100 COEFS + OPTIONS)
+      // =====================================================================
+
+      /**
+       * Construit la liste normalisée de toutes les matières/épreuves avec leur coefficient officiel.
+       */
+      function getAllSubjectsDescriptor(gradesObj = state.grades, optionsArr = state.options) {
+        const droppedIdx = state.droppedSpeIndex;
+        const keptIndices = [0, 1, 2].filter((i) => i !== droppedIdx);
+
+        const list = [
+          // Épreuves Terminales & Spés gardées
+          {
+            key: `spe${keptIndices[0]}`,
+            label: `Spé 1 : ${state.specialtyNames[keptIndices[0]] || 'Spécialité 1'}`,
+            shortLabel: state.specialtyNames[keptIndices[0]] || 'Spé 1',
+            coef: 16,
+            group: 'term',
+            grade: clampGrade(gradesObj[`spe${keptIndices[0]}`]),
+          },
+          {
+            key: `spe${keptIndices[1]}`,
+            label: `Spé 2 : ${state.specialtyNames[keptIndices[1]] || 'Spécialité 2'}`,
+            shortLabel: state.specialtyNames[keptIndices[1]] || 'Spé 2',
+            coef: 16,
+            group: 'term',
+            grade: clampGrade(gradesObj[`spe${keptIndices[1]}`]),
+          },
+          {
+            key: 'philo',
+            label: 'Philosophie (Terminale)',
+            shortLabel: 'Philo',
+            coef: 8,
+            group: 'term',
+            grade: clampGrade(gradesObj.philo),
+          },
+          {
+            key: 'grandOral',
+            label: 'Grand Oral (Terminale)',
+            shortLabel: 'Grand Oral',
+            coef: 8,
+            group: 'term',
+            grade: clampGrade(gradesObj.grandOral),
+          },
+
+          // Épreuves Anticipées (1ère)
+          {
+            key: 'frEcrit',
+            label: 'Français Écrit (1ère)',
+            shortLabel: 'Français Écrit',
+            coef: 5,
+            group: 'ant',
+            grade: clampGrade(gradesObj.frEcrit),
+          },
+          {
+            key: 'frOral',
+            label: 'Français Oral (1ère)',
+            shortLabel: 'Français Oral',
+            coef: 5,
+            group: 'ant',
+            grade: clampGrade(gradesObj.frOral),
+          },
+          {
+            key: 'mathsAnt',
+            label: 'Maths anticipé (1ère)',
+            shortLabel: 'Maths anticipé',
+            coef: 2,
+            group: 'ant',
+            grade: clampGrade(gradesObj.mathsAnt),
+          },
+
+          // Contrôle Continu (40 coefs)
+          {
+            key: `spe${droppedIdx}`,
+            label: `Spé abandonnée : ${state.specialtyNames[droppedIdx] || 'Spé 3'} (1ère)`,
+            shortLabel: `${state.specialtyNames[droppedIdx] || 'Spé ab.'} (ab.)`,
+            coef: 8,
+            group: 'cc',
+            grade: clampGrade(gradesObj[`spe${droppedIdx}`]),
+          },
+          { key: 'epsT', label: 'EPS (Terminale)', shortLabel: 'EPS (Tle)', coef: 6, group: 'cc', grade: clampGrade(gradesObj.epsT) },
+          { key: 'hg1', label: 'Histoire-Géo (1ère)', shortLabel: 'HG 1ère', coef: 3, group: 'cc', grade: clampGrade(gradesObj.hg1) },
+          { key: 'hgT', label: 'Histoire-Géo (Terminale)', shortLabel: 'HG Tle', coef: 3, group: 'cc', grade: clampGrade(gradesObj.hgT) },
+          { key: 'lva1', label: 'LVA (1ère)', shortLabel: 'LVA 1ère', coef: 3, group: 'cc', grade: clampGrade(gradesObj.lva1) },
+          { key: 'lvaT', label: 'LVA (Terminale)', shortLabel: 'LVA Tle', coef: 3, group: 'cc', grade: clampGrade(gradesObj.lvaT) },
+          { key: 'lvb1', label: 'LVB (1ère)', shortLabel: 'LVB 1ère', coef: 3, group: 'cc', grade: clampGrade(gradesObj.lvb1) },
+          { key: 'lvbT', label: 'LVB (Terminale)', shortLabel: 'LVB Tle', coef: 3, group: 'cc', grade: clampGrade(gradesObj.lvbT) },
+          { key: 'ensSci1', label: 'Ens. Scientifique (1ère)', shortLabel: 'Ens. Sci 1ère', coef: 3, group: 'cc', grade: clampGrade(gradesObj.ensSci1) },
+          { key: 'ensSciT', label: 'Ens. Scientifique (Terminale)', shortLabel: 'Ens. Sci Tle', coef: 3, group: 'cc', grade: clampGrade(gradesObj.ensSciT) },
+          { key: 'emc1', label: 'EMC (1ère)', shortLabel: 'EMC 1ère', coef: 1, group: 'cc', grade: clampGrade(gradesObj.emc1) },
+          { key: 'emcT', label: 'EMC (Terminale)', shortLabel: 'EMC Tle', coef: 1, group: 'cc', grade: clampGrade(gradesObj.emcT) },
+        ];
+
+        // Options facultatives (+2 ou +4 au numérateur et dénominateur)
+        (optionsArr || []).forEach((opt, idx) => {
+          list.push({
+            key: `opt_${idx}`,
+            label: `Option : ${opt.name || 'Option ' + (idx + 1)}`,
+            shortLabel: opt.name || `Option ${idx + 1}`,
+            coef: Number(opt.coef) === 4 ? 4 : 2,
+            group: 'opt',
+            grade: clampGrade(opt.grade),
+          });
+        });
+
+        return list;
+      }
+
+      /**
+       * Calcule la note finale, les points, la mention et les points manquants pour la mention supérieure.
+       */
+      function computeResult(gradesObj = state.grades, optionsArr = state.options) {
+        const items = getAllSubjectsDescriptor(gradesObj, optionsArr);
+        let totalPoints = 0;
+        let totalCoef = 0;
+
+        items.forEach((it) => {
+          totalPoints += it.grade * it.coef;
+          totalCoef += it.coef;
+        });
+
+        const finalGrade = totalCoef > 0 ? totalPoints / totalCoef : 0;
+        const maxPoints = totalCoef * 20;
+        const mention = getMentionInfo(finalGrade);
+
+        // Calcul des points restants pour le palier supérieur
+        const thresholds = [
+          { grade: 8, label: 'Rattrapage (8/20)' },
+          { grade: 10, label: 'Admis (10/20)' },
+          { grade: 12, label: 'Assez Bien (12/20)' },
+          { grade: 14, label: 'Bien (14/20)' },
+          { grade: 16, label: 'Très Bien (16/20)' },
+          { grade: 18, label: 'Félicitations (18/20)' },
+        ];
+        const nextT = thresholds.find((t) => finalGrade < t.grade);
+        let nextMentionText = 'Palier maximal atteint !';
+        if (nextT) {
+          const ptsNeeded = Math.max(0, nextT.grade * totalCoef - totalPoints);
+          nextMentionText = `+${formatFr(ptsNeeded, 1)} pts pour ${nextT.label}`;
+        }
+
+        return {
+          finalGrade,
+          totalPoints,
+          maxPoints,
+          totalCoef,
+          mention,
+          nextMentionText,
+          items,
+        };
+      }
+
+      function getMentionInfo(grade) {
+        if (grade < 8) {
+          return {
+            label: 'Refusé',
+            short: 'Refusé',
+            badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35',
+            barClass: 'bg-rose-500',
+          };
+        }
+        if (grade < 10) {
+          return {
+            label: 'Rattrapage',
+            short: 'Rattrapage',
+            badgeClass: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/35',
+            barClass: 'bg-orange-500',
+          };
+        }
+        if (grade < 12) {
+          return {
+            label: 'Admis',
+            short: 'Admis',
+            badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35',
+            barClass: 'bg-sky-500',
+          };
+        }
+        if (grade < 14) {
+          return {
+            label: 'Assez Bien',
+            short: 'AB',
+            badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/35',
+            barClass: 'bg-teal-500',
+          };
+        }
+        if (grade < 16) {
+          return {
+            label: 'Bien',
+            short: 'Bien',
+            badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+            barClass: 'bg-emerald-500',
+          };
+        }
+        if (grade < 18) {
+          return {
+            label: 'Très Bien',
+            short: 'TB',
+            badgeClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/40',
+            barClass: 'bg-violet-500',
+          };
+        }
+        return {
+          label: 'Très Bien + Félicitations',
+          short: 'TB + Fél.',
+          badgeClass: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50',
+          barClass: 'bg-gradient-to-r from-violet-500 to-amber-400',
+        };
+      }
+
+      // =====================================================================
+      // MISE À JOUR EN TEMPS RÉEL DE L'EN-TÊTE
+      // =====================================================================
+      function updateHeader() {
+        const res = computeResult();
+
+        document.getElementById('header-final-grade').textContent = formatFr(res.finalGrade, 2);
+        document.getElementById('header-points-text').textContent =
+          `${formatFr(res.totalPoints, 1)} / ${res.maxPoints} pts (coef ${res.totalCoef})`;
+        document.getElementById('header-next-mention').textContent = res.nextMentionText;
+
+        const badge = document.getElementById('mention-badge');
+        badge.textContent = res.mention.label;
+        badge.className = `mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors ${res.mention.badgeClass}`;
+
+        const bar = document.getElementById('header-progress-bar');
+        bar.style.width = `${Math.min(100, Math.max(0, (res.finalGrade / 20) * 100))}%`;
+        bar.className = `h-full rounded-full transition-all duration-300 ease-out ${res.mention.barClass}`;
+
+        saveState();
+      }
+
+      // =====================================================================
+      // NAVIGATION ENTRE ONGLETS
+      // =====================================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        saveState();
+
+        ['notes', 'scenarios', 'objectifs'].forEach((t) => {
+          const el = document.getElementById(`tab-${t}`);
+          if (t === tabName) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        });
+
+        document.querySelectorAll('.tab-btn-desktop').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'tab-btn-desktop py-2 px-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
+            : 'tab-btn-desktop py-2 px-3 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/70';
+        });
+
+        document.querySelectorAll('.tab-btn-mobile').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'tab-btn-mobile flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15'
+            : 'tab-btn-mobile flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors text-slate-500 dark:text-slate-400';
+        });
+
+        renderActiveTab();
+      }
+
+      function renderActiveTab() {
+        if (state.activeTab === 'notes') renderTabNotes();
+        else if (state.activeTab === 'scenarios') renderTabScenarios();
+        else if (state.activeTab === 'objectifs') renderTabObjectifs();
+        updateHeader();
+      }
+
+      // =====================================================================
+      // COMPOSANT RÉUTILISABLE : LIGNE DE SAISIE (SLIDER + INPUT NUMBER)
+      // =====================================================================
+      function renderGradeControl({ key, label, coef, sublabel = '' }) {
+        const val = clampGrade(state.grades[key]);
+        return `
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm shadow-slate-200/40 dark:shadow-none">
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(label)}</div>
+                ${sublabel ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(sublabel)}</div>` : ''}
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300 border border-slate-200 dark:border-slate-700">
+                Coef ${coef}
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <input
+                type="range"
+                min="0"
+                max="20"
+                step="0.5"
+                value="${val}"
+                data-grade-range="${key}"
+                class="flex-1"
+              />
+              <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 w-20 shrink-0 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <input
+                  type="number"
+                  min="0"
+                  max="20"
+                  step="0.25"
+                  value="${val}"
+                  data-grade-num="${key}"
+                  class="w-full bg-transparent text-right text-sm font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums"
+                />
+                <span class="text-xs text-slate-400 ml-0.5">/20</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // =====================================================================
+      // ONGLET 1 : MES NOTES (SAISIE MANUELLE)
+      // =====================================================================
+      function renderTabNotes() {
+        const container = document.getElementById('tab-notes');
+
+        // 1. Bloc des 3 Spécialités
+        const speHtml = [0, 1, 2]
+          .map((idx) => {
+            const isDropped = state.droppedSpeIndex === idx;
+            const key = `spe${idx}`;
+            const val = clampGrade(state.grades[key]);
+            return `
+              <div class="p-4 rounded-2xl border transition-all ${
+                isDropped
+                  ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-500/40'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm shadow-slate-200/40 dark:shadow-none'
+              }">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+                  <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <span class="shrink-0 w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center ${
+                      isDropped
+                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                    }">${idx + 1}</span>
+                    <input
+                      type="text"
+                      list="specialty-suggestions"
+                      value="${escapeHtml(state.specialtyNames[idx])}"
+                      placeholder="Nom de la spécialité"
+                      data-spe-name="${idx}"
+                      class="w-full sm:max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold rounded-xl px-3 py-1.5 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    data-drop-spe="${idx}"
+                    class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 ${
+                      isDropped
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                        : 'bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-amber-500'
+                    }"
+                  >
+                    <span class="w-2 h-2 rounded-full ${isDropped ? 'bg-slate-950' : 'bg-indigo-500'}"></span>
+                    ${isDropped ? 'Abandonnée en 1ère (Coef 8)' : 'Gardée en Terminale (Coef 16)'}
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min="0"
+                    max="20"
+                    step="0.5"
+                    value="${val}"
+                    data-grade-range="${key}"
+                    class="flex-1"
+                  />
+                  <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 w-20 shrink-0 focus-within:border-indigo-500">
+                    <input
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="0.25"
+                      value="${val}"
+                      data-grade-num="${key}"
+                      class="w-full bg-transparent text-right text-sm font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums"
+                    />
+                    <span class="text-xs text-slate-400 ml-0.5">/20</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // 2. Épreuves terminales & anticipées (hors spés déjà au-dessus)
+        const epreuvesHtml = [
+          { key: 'frEcrit', label: 'Français — Écrit', coef: 5, sublabel: 'Épreuve anticipée (fin de 1ère)' },
+          { key: 'frOral', label: 'Français — Oral', coef: 5, sublabel: 'Épreuve anticipée (fin de 1ère)' },
+          { key: 'mathsAnt', label: 'Mathématiques (Anticipé)', coef: 2, sublabel: 'Épreuve anticipée juin 2027 (fin de 1ère)' },
+          { key: 'philo', label: 'Philosophie', coef: 8, sublabel: 'Épreuve finale (Terminale)' },
+          { key: 'grandOral', label: 'Grand Oral', coef: 8, sublabel: 'Épreuve finale (Terminale)' },
+        ]
+          .map(renderGradeControl)
+          .join('');
+
+        // 3. Contrôle continu (1ère & Terminale)
+        const ccPairs = [
+          { title: 'Histoire-Géographie', k1: 'hg1', kT: 'hgT', c: 3 },
+          { title: 'Langue Vivante A (LVA)', k1: 'lva1', kT: 'lvaT', c: 3 },
+          { title: 'Langue Vivante B (LVB)', k1: 'lvb1', kT: 'lvbT', c: 3 },
+          { title: 'Enseignement Scientifique', k1: 'ensSci1', kT: 'ensSciT', c: 3 },
+          { title: 'EMC (Moral & Civique)', k1: 'emc1', kT: 'emcT', c: 1 },
+        ];
+
+        const ccHtml =
+          ccPairs
+            .map(
+              (p) => `
+              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm shadow-slate-200/40 dark:shadow-none space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-slate-900 dark:text-white">${p.title}</span>
+                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300 border border-slate-200 dark:border-slate-700">
+                    Coef ${p.c * 2} (${p.c} + ${p.c})
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Première (Coef ${p.c})</div>
+                    <div class="flex items-center gap-2.5">
+                      <input type="range" min="0" max="20" step="0.5" value="${clampGrade(state.grades[p.k1])}" data-grade-range="${p.k1}" class="flex-1" />
+                      <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1 w-16 shrink-0">
+                        <input type="number" min="0" max="20" step="0.25" value="${clampGrade(state.grades[p.k1])}" data-grade-num="${p.k1}" class="w-full bg-transparent text-right text-xs font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Terminale (Coef ${p.c})</div>
+                    <div class="flex items-center gap-2.5">
+                      <input type="range" min="0" max="20" step="0.5" value="${clampGrade(state.grades[p.kT])}" data-grade-range="${p.kT}" class="flex-1" />
+                      <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1 w-16 shrink-0">
+                        <input type="number" min="0" max="20" step="0.25" value="${clampGrade(state.grades[p.kT])}" data-grade-num="${p.kT}" class="w-full bg-transparent text-right text-xs font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `
+            )
+            .join('') +
+          renderGradeControl({
+            key: 'epsT',
+            label: 'EPS (Éducation Physique et Sportive)',
+            coef: 6,
+            sublabel: 'Contrôle en cours de formation (Terminale uniquement)',
+          });
+
+        // 4. Options facultatives (max 2)
+        const optHtml =
+          state.options.length === 0
+            ? `<div class="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                 Aucune option ajoutée (jusqu'à 2 options possibles). Chaque option ajoute <strong>+2</strong> (1 an) ou <strong>+4</strong> (2 ans) au numérateur et au dénominateur.
+               </div>`
+            : state.options
+                .map(
+                  (opt, idx) => `
+                  <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        list="option-suggestions"
+                        value="${escapeHtml(opt.name)}"
+                        placeholder="Nom de l'option"
+                        data-opt-name="${idx}"
+                        class="flex-1 min-w-[150px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold rounded-xl px-3 py-1.5 focus:outline-none focus:border-indigo-500"
+                      />
+                      <div class="flex items-center gap-2">
+                        <select data-opt-coef="${idx}" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-indigo-600 dark:text-indigo-300 text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none">
+                          <option value="2" ${Number(opt.coef) === 2 ? 'selected' : ''}>+2 coef (1 an)</option>
+                          <option value="4" ${Number(opt.coef) === 4 ? 'selected' : ''}>+4 coef (2 ans)</option>
+                        </select>
+                        <button type="button" data-opt-del="${idx}" aria-label="Supprimer option" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/20">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <input type="range" min="0" max="20" step="0.5" value="${clampGrade(opt.grade)}" data-opt-range="${idx}" class="flex-1" />
+                      <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 w-20 shrink-0">
+                        <input type="number" min="0" max="20" step="0.25" value="${clampGrade(opt.grade)}" data-opt-num="${idx}" class="w-full bg-transparent text-right text-sm font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+                        <span class="text-xs text-slate-400 ml-0.5">/20</span>
+                      </div>
+                    </div>
+                  </div>
+                `
+                )
+                .join('');
+
+        container.innerHTML = `
+          <!-- Spécialités -->
+          <div class="space-y-3">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Mes 3 Spécialités</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Éditez les noms et cliquez sur le bouton d'une spécialité pour la désigner comme abandonnée en 1ère (Coef 8).</p>
+            </div>
+            <div class="space-y-3">${speHtml}</div>
+          </div>
+
+          <!-- Épreuves Anticipées & Terminales -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Épreuves Anticipées &amp; Terminales</h2>
+              <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">60 coefs (avec les 2 Spés)</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${epreuvesHtml}</div>
+          </div>
+
+          <!-- Contrôle Continu -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Contrôle Continu (1ère &amp; Terminale)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">40 coefs au total (incluant la spécialité abandonnée).</p>
+              </div>
+              <button
+                type="button"
+                id="btn-copy-1ere-tle"
+                class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm shadow-indigo-600/25 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                <span>Copier mes notes de 1ère vers la Terminale</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 gap-3">${ccHtml}</div>
+          </div>
+
+          <!-- Options Facultatives -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Options Facultatives</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Jusqu'à 2 options (+2 ou +4 coefs chacune).</p>
+              </div>
+              <button
+                type="button"
+                id="btn-add-opt"
+                ${state.options.length >= 2 ? 'disabled' : ''}
+                class="px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  state.options.length >= 2
+                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                    : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm'
+                }"
+              >+ Ajouter une option</button>
+            </div>
+            <div class="space-y-3">${optHtml}</div>
+          </div>
+
+          <!-- Sauvegarde, Export, Import & Réinitialisation -->
+          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Sauvegarde &amp; Transfert</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Enregistré automatiquement sur cet appareil. Exportez en JSON pour transférer entre PC et mobile.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="btn-export-json" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700">
+                Exporter JSON
+              </button>
+              <button type="button" id="btn-import-json" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700">
+                Importer JSON
+              </button>
+              <button type="button" id="btn-reset-data" class="px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                resetConfirmPending
+                  ? 'bg-rose-600 text-white border-rose-500'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/20'
+              }">
+                ${resetConfirmPending ? 'Confirmer ?' : 'Réinitialiser'}
+              </button>
+            </div>
+          </div>
+        `;
+
+        // Événements Spécialités
+        container.querySelectorAll('[data-spe-name]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.speName);
+            state.specialtyNames[idx] = e.target.value;
+            saveState();
+          });
+        });
+
+        container.querySelectorAll('[data-drop-spe]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const idx = Number(e.currentTarget.dataset.dropSpe);
+            if (state.droppedSpeIndex !== idx) {
+              state.droppedSpeIndex = idx;
+              showToast(`${state.specialtyNames[idx] || 'Spécialité ' + (idx + 1)} passée en abandonnée (Coef 8).`, 'amber');
+              renderTabNotes();
+              updateHeader();
+            }
+          });
+        });
+
+        // Synchronisation curseurs <-> champs numériques
+        container.querySelectorAll('[data-grade-range]').forEach((rng) => {
+          rng.addEventListener('input', (e) => {
+            const key = e.target.dataset.gradeRange;
+            const val = clampGrade(e.target.value);
+            state.grades[key] = val;
+            const num = container.querySelector(`[data-grade-num="${key}"]`);
+            if (num) num.value = val;
+            updateHeader();
+          });
+        });
+        container.querySelectorAll('[data-grade-num]').forEach((num) => {
+          num.addEventListener('input', (e) => {
+            const key = e.target.dataset.gradeNum;
+            const val = clampGrade(e.target.value);
+            state.grades[key] = val;
+            const rng = container.querySelector(`[data-grade-range="${key}"]`);
+            if (rng) rng.value = val;
+            updateHeader();
+          });
+        });
+
+        // Copier 1ère -> Terminale
+        document.getElementById('btn-copy-1ere-tle').addEventListener('click', () => {
+          state.grades.hgT = state.grades.hg1;
+          state.grades.lvaT = state.grades.lva1;
+          state.grades.lvbT = state.grades.lvb1;
+          state.grades.ensSciT = state.grades.ensSci1;
+          state.grades.emcT = state.grades.emc1;
+          renderTabNotes();
+          updateHeader();
+          showToast('Notes de 1ère copiées vers le contrôle continu de Terminale.', 'emerald');
+        });
+
+        // Options
+        const btnAddOpt = document.getElementById('btn-add-opt');
+        if (btnAddOpt) {
+          btnAddOpt.addEventListener('click', () => {
+            if (state.options.length >= 2) return;
+            state.options.push({
+              id: 'opt_' + Date.now(),
+              name: state.options.length === 0 ? 'Maths Expertes' : 'LVC',
+              coef: 2,
+              grade: 15.0,
+            });
+            renderTabNotes();
+            updateHeader();
+          });
+        }
+        container.querySelectorAll('[data-opt-name]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            state.options[Number(e.target.dataset.optName)].name = e.target.value;
+            saveState();
+          });
+        });
+        container.querySelectorAll('[data-opt-coef]').forEach((sel) => {
+          sel.addEventListener('change', (e) => {
+            state.options[Number(e.target.dataset.optCoef)].coef = Number(e.target.value);
+            updateHeader();
+          });
+        });
+        container.querySelectorAll('[data-opt-del]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            state.options.splice(Number(e.currentTarget.dataset.optDel), 1);
+            renderTabNotes();
+            updateHeader();
+          });
+        });
+        container.querySelectorAll('[data-opt-range]').forEach((rng) => {
+          rng.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.optRange);
+            const val = clampGrade(e.target.value);
+            state.options[idx].grade = val;
+            const num = container.querySelector(`[data-opt-num="${idx}"]`);
+            if (num) num.value = val;
+            updateHeader();
+          });
+        });
+        container.querySelectorAll('[data-opt-num]').forEach((num) => {
+          num.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.optNum);
+            const val = clampGrade(e.target.value);
+            state.options[idx].grade = val;
+            const rng = container.querySelector(`[data-opt-range="${idx}"]`);
+            if (rng) rng.value = val;
+            updateHeader();
+          });
+        });
+
+        // Export / Import / Reset
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `baclive-2028-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Fichier JSON exporté.', 'emerald');
+        });
+
+        document.getElementById('btn-import-json').addEventListener('click', () => {
+          document.getElementById('import-json-file').click();
+        });
+
+        document.getElementById('btn-reset-data').addEventListener('click', () => {
+          if (!resetConfirmPending) {
+            resetConfirmPending = true;
+            renderTabNotes();
+            setTimeout(() => {
+              if (resetConfirmPending) {
+                resetConfirmPending = false;
+                if (state.activeTab === 'notes') renderTabNotes();
+              }
+            }, 4000);
+            return;
+          }
+          resetConfirmPending = false;
+          localStorage.removeItem(STORAGE_KEY);
+          state = getDefaultState();
+          renderTabNotes();
+          updateHeader();
+          showToast('Toutes les données ont été réinitialisées.', 'amber');
+        });
+      }
+
+      // =====================================================================
+      // ONGLET 2 : SCÉNARIOS (COMPARATEUR)
+      // =====================================================================
+      function createScenarioFromBase(name, modifierFn) {
+        const clonedGrades = { ...state.grades };
+        const clonedOptions = state.options.map((o) => ({ ...o }));
+        if (modifierFn) modifierFn(clonedGrades, clonedOptions);
+        const sc = {
+          id: 'sc_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          name,
+          grades: clonedGrades,
+          options: clonedOptions,
+        };
+        state.scenarios.push(sc);
+        saveState();
+        return sc;
+      }
+
+      function renderTabScenarios() {
+        const container = document.getElementById('tab-scenarios');
+        const baseRes = computeResult(state.grades, state.options);
+
+        // Préparer les données du graphique comparatif (Base + tous les scénarios)
+        const chartRows = [
+          {
+            id: '__base__',
+            name: 'Ma base actuelle',
+            res: baseRes,
+            delta: 0,
+            isBase: true,
+          },
+          ...state.scenarios.map((sc) => {
+            const r = computeResult(sc.grades, sc.options);
+            return {
+              id: sc.id,
+              name: sc.name,
+              res: r,
+              delta: r.finalGrade - baseRes.finalGrade,
+              isBase: false,
+            };
+          }),
+        ];
+
+        const barChartHtml = chartRows
+          .map((row) => {
+            const pct = Math.min(100, Math.max(0, (row.res.finalGrade / 20) * 100));
+            const deltaText = row.isBase
+              ? 'Référence'
+              : `${row.delta >= 0 ? '+' : ''}${formatFr(row.delta, 2)} pt`;
+            const deltaColor = row.isBase
+              ? 'text-slate-500 dark:text-slate-400'
+              : row.delta >= 0
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-rose-600 dark:text-rose-400';
+
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(row.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${row.res.mention.badgeClass}">${row.res.mention.short}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                    <span class="font-semibold ${deltaColor}">${deltaText}</span>
+                    <span class="font-extrabold text-slate-900 dark:text-white w-12 text-right">${formatFr(row.res.finalGrade, 2)}</span>
+                  </div>
+                </div>
+                <div class="relative h-3 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300 ${row.res.mention.barClass}" style="width: ${pct}%;"></div>
+                  <div class="absolute inset-y-0 left-[50%] w-0.5 bg-slate-900/30 dark:bg-white/40"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Cartes détaillées des scénarios
+        const scenarioCardsHtml =
+          state.scenarios.length === 0
+            ? `<div class="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 text-center text-sm text-slate-500 dark:text-slate-400">
+                 Utilisez les boutons ci-dessus pour générer un scénario rapide ou créer un scénario personnalisé à comparer avec votre base.
+               </div>`
+            : state.scenarios
+                .map((sc) => {
+                  const res = computeResult(sc.grades, sc.options);
+                  const delta = res.finalGrade - baseRes.finalGrade;
+                  const isEditing = state.editingScenarioId === sc.id;
+
+                  // Lister les différences par rapport à la base
+                  const baseItems = getAllSubjectsDescriptor(state.grades, state.options);
+                  const scItems = getAllSubjectsDescriptor(sc.grades, sc.options);
+                  const diffs = [];
+                  scItems.forEach((it, i) => {
+                    const baseIt = baseItems[i];
+                    if (baseIt && Math.abs(it.grade - baseIt.grade) >= 0.01) {
+                      diffs.push(`${it.shortLabel} : ${formatFr(it.grade, 1)}`);
+                    }
+                  });
+
+                  const editorHtml = isEditing
+                    ? `
+                      <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <input
+                            type="text"
+                            value="${escapeHtml(sc.name)}"
+                            data-sc-rename="${sc.id}"
+                            class="flex-1 min-w-[180px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                          />
+                          <button type="button" data-sc-close-edit="${sc.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
+                            Terminer l'édition
+                          </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                          ${scItems
+                            .map((it) => {
+                              const isOpt = it.key.startsWith('opt_');
+                              return `
+                                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                  <div class="min-w-0">
+                                    <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(it.shortLabel)}</div>
+                                    <div class="text-[10px] text-slate-500">Coef ${it.coef}</div>
+                                  </div>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="20"
+                                    step="0.25"
+                                    value="${it.grade}"
+                                    data-sc-id="${sc.id}"
+                                    data-sc-key="${it.key}"
+                                    data-sc-is-opt="${isOpt ? '1' : '0'}"
+                                    class="w-16 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-right text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 tabular-nums"
+                                  />
+                                </div>
+                              `;
+                            })
+                            .join('')}
+                        </div>
+                      </div>
+                    `
+                    : '';
+
+                  return `
+                    <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm shadow-slate-200/40 dark:shadow-none">
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(sc.name)}</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${res.mention.badgeClass}">${res.mention.label}</span>
+                          </div>
+                          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            ${
+                              diffs.length > 0
+                                ? `Écarts : ${escapeHtml(diffs.slice(0, 5).join(' • '))}${diffs.length > 5 ? ` (+${diffs.length - 5})` : ''}`
+                                : 'Identique à vos notes de base'
+                            }
+                          </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                          <div class="text-right">
+                            <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatFr(res.finalGrade, 2)}<span class="text-xs font-medium text-slate-400">/20</span></div>
+                            <div class="text-[11px] font-bold tabular-nums ${delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                              ${delta >= 0 ? '+' : ''}${formatFr(delta, 2)} vs base
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                        <button type="button" data-sc-edit="${sc.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25">
+                          ${isEditing ? 'Fermer éditeur' : 'Modifier les notes'}
+                        </button>
+                        <button type="button" data-sc-apply="${sc.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700">
+                          Définir comme base
+                        </button>
+                        <button type="button" data-sc-del="${sc.id}" class="ml-auto px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10">
+                          Supprimer
+                        </button>
+                      </div>
+
+                      ${editorHtml}
+                    </div>
+                  `;
+                })
+                .join('');
+
+        container.innerHTML = `
+          <!-- Générateurs rapides -->
+          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Générer un scénario à comparer</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Testez plusieurs hypothèses sans jamais écraser vos notes de base.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <button type="button" data-gen-sc="prudent" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition-colors">
+                Prudent (-2 pts finales)
+              </button>
+              <button type="button" data-gen-sc="ambitieux" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors">
+                Ambitieux (+2 pts finales)
+              </button>
+              <button type="button" data-gen-sc="accident" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 transition-colors">
+                Accident Philo/GO (8/20)
+              </button>
+              <button type="button" data-gen-sc="custom" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-colors">
+                + Scénario personnalisé
+              </button>
+            </div>
+          </div>
+
+          <!-- Graphique comparatif en barres horizontales -->
+          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Comparatif visuel des moyennes</h3>
+              <span class="text-[11px] text-slate-400">Repère vertical = 10/20</span>
+            </div>
+            <div class="space-y-3">${barChartHtml}</div>
+          </div>
+
+          <!-- Liste des cartes scénarios -->
+          <div class="space-y-3">
+            ${scenarioCardsHtml}
+          </div>
+        `;
+
+        // Générateurs rapides
+        container.querySelectorAll('[data-gen-sc]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const type = e.currentTarget.dataset.genSc;
+            const keptIndices = [0, 1, 2].filter((i) => i !== state.droppedSpeIndex);
+            const finalKeys = [`spe${keptIndices[0]}`, `spe${keptIndices[1]}`, 'philo', 'grandOral', 'frEcrit', 'frOral', 'mathsAnt'];
+
+            if (type === 'prudent') {
+              createScenarioFromBase('Prudent (-2 pts finales)', (g) => {
+                finalKeys.forEach((k) => { g[k] = clampGrade(g[k] - 2); });
+              });
+              showToast('Scénario « Prudent » ajouté.', 'amber');
+            } else if (type === 'ambitieux') {
+              createScenarioFromBase('Ambitieux (+2 pts finales)', (g) => {
+                finalKeys.forEach((k) => { g[k] = clampGrade(g[k] + 2); });
+              });
+              showToast('Scénario « Ambitieux » ajouté.', 'emerald');
+            } else if (type === 'accident') {
+              createScenarioFromBase('Accident Philo & Grand Oral (8/20)', (g) => {
+                g.philo = 8;
+                g.grandOral = 8;
+              });
+              showToast('Scénario « Accident Philo/GO » ajouté.', 'rose');
+            } else if (type === 'custom') {
+              const sc = createScenarioFromBase(`Scénario #${state.scenarios.length + 1}`);
+              state.editingScenarioId = sc.id;
+              showToast('Nouveau scénario prêt à être personnalisé.', 'indigo');
+            }
+            renderTabScenarios();
+          });
+        });
+
+        // Actions sur cartes scénarios
+        container.querySelectorAll('[data-sc-edit]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = e.currentTarget.dataset.scEdit;
+            state.editingScenarioId = state.editingScenarioId === id ? null : id;
+            renderTabScenarios();
+          });
+        });
+
+        container.querySelectorAll('[data-sc-close-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.editingScenarioId = null;
+            renderTabScenarios();
+          });
+        });
+
+        container.querySelectorAll('[data-sc-del]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = e.currentTarget.dataset.scDel;
+            state.scenarios = state.scenarios.filter((s) => s.id !== id);
+            if (state.editingScenarioId === id) state.editingScenarioId = null;
+            saveState();
+            renderTabScenarios();
+            showToast('Scénario supprimé.', 'amber');
+          });
+        });
+
+        container.querySelectorAll('[data-sc-apply]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = e.currentTarget.dataset.scApply;
+            const sc = state.scenarios.find((s) => s.id === id);
+            if (!sc) return;
+            state.grades = { ...sc.grades };
+            state.options = sc.options.map((o) => ({ ...o }));
+            updateHeader();
+            renderTabScenarios();
+            showToast(`« ${sc.name} » appliqué comme nouvelle base !`, 'emerald');
+          });
+        });
+
+        container.querySelectorAll('[data-sc-rename]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const sc = state.scenarios.find((s) => s.id === e.target.dataset.scRename);
+            if (sc) {
+              sc.name = e.target.value;
+              saveState();
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-sc-key]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const sc = state.scenarios.find((s) => s.id === e.target.dataset.scId);
+            if (!sc) return;
+            const key = e.target.dataset.scKey;
+            const val = clampGrade(e.target.value);
+            if (e.target.dataset.scIsOpt === '1') {
+              const optIdx = Number(key.replace('opt_', ''));
+              if (sc.options[optIdx]) sc.options[optIdx].grade = val;
+            } else {
+              sc.grades[key] = val;
+            }
+            saveState();
+            renderTabScenarios();
+          });
+        });
+      }
+
+      // =====================================================================
+      // ONGLET 3 : OBJECTIFS & MATRICE ("SI J'AI X, COMBIEN EN Y ?")
+      // =====================================================================
+      function getHeatmapCellStyle(grade) {
+        if (grade < 10) {
+          return 'bg-rose-500/20 dark:bg-rose-500/25 text-rose-800 dark:text-rose-200 border-rose-500/25';
+        }
+        if (grade < 12) {
+          return 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-900 dark:text-sky-200 border-sky-500/25';
+        }
+        if (grade < 14) {
+          return 'bg-teal-500/20 dark:bg-teal-500/25 text-teal-900 dark:text-teal-200 border-teal-500/30';
+        }
+        if (grade < 16) {
+          return 'bg-emerald-500/25 dark:bg-emerald-500/30 text-emerald-900 dark:text-emerald-100 border-emerald-500/35';
+        }
+        if (grade < 18) {
+          return 'bg-violet-500/25 dark:bg-violet-500/35 text-violet-900 dark:text-violet-100 border-violet-500/40';
+        }
+        return 'bg-amber-400/35 dark:bg-amber-500/35 text-amber-950 dark:text-amber-100 border-amber-500/50 font-extrabold';
+      }
+
+      function renderTabObjectifs() {
+        const container = document.getElementById('tab-objectifs');
+        const res = computeResult();
+        const items = res.items;
+        const validKeys = items.map((i) => i.key);
+
+        // Sécuriser les clés sélectionnées pour le Bloc A et Bloc B
+        state.goalSelectedKeys = state.goalSelectedKeys.filter((k) => validKeys.includes(k));
+        if (!validKeys.includes(state.crossSubjectA)) state.crossSubjectA = validKeys[0];
+        if (!validKeys.includes(state.crossSubjectB) || state.crossSubjectB === state.crossSubjectA) {
+          state.crossSubjectB = validKeys.find((k) => k !== state.crossSubjectA) || validKeys[0];
+        }
+
+        // --- CALCUL BLOC A : OBJECTIF INVERSÉ ---
+        const targetGrade = clampGrade(state.goalTarget);
+        const targetPoints = targetGrade * res.totalCoef;
+        let fixedPoints = 0;
+        let adjustableCoef = 0;
+
+        items.forEach((it) => {
+          if (state.goalSelectedKeys.includes(it.key)) {
+            adjustableCoef += it.coef;
+          } else {
+            fixedPoints += it.grade * it.coef;
+          }
+        });
+
+        let goalResultHtml = '';
+        let canApplyGoal = false;
+        let computedNeededAvg = 0;
+
+        if (adjustableCoef === 0) {
+          goalResultHtml = `
+            <div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 text-center">
+              Cochez au moins une matière ci-dessous pour calculer la moyenne requise.
+            </div>
+          `;
+        } else {
+          computedNeededAvg = (targetPoints - fixedPoints) / adjustableCoef;
+          const maxPossibleGrade = (fixedPoints + 20 * adjustableCoef) / res.totalCoef;
+
+          if (computedNeededAvg <= 0) {
+            goalResultHtml = `
+              <div class="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-800 dark:text-emerald-200 space-y-1">
+                <div class="text-sm font-extrabold">Objectif ${formatFr(targetGrade, 1)}/20 déjà acquis !</div>
+                <p class="text-xs opacity-90">Vos autres matières suffisent déjà à atteindre cet objectif, même avec 0/20 sur les matières cochées.</p>
+              </div>
+            `;
+          } else if (computedNeededAvg > 20) {
+            goalResultHtml = `
+              <div class="p-4 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-800 dark:text-rose-200 space-y-1">
+                <div class="text-sm font-extrabold">Mathématiquement impossible (${formatFr(computedNeededAvg, 2)}/20 requis)</div>
+                <p class="text-xs opacity-90">Même avec 20/20 sur les ${adjustableCoef} coefs cochés, votre moyenne finale plafonnerait à <strong>${formatFr(maxPossibleGrade, 2)}/20</strong>. Cochez davantage de matières.</p>
+              </div>
+            `;
+          } else {
+            canApplyGoal = true;
+            goalResultHtml = `
+              <div class="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Moyenne requise sur les ${adjustableCoef} coefs sélectionnés :</div>
+                  <div class="text-2xl font-extrabold text-indigo-900 dark:text-white tabular-nums mt-0.5">
+                    ${formatFr(computedNeededAvg, 2)} <span class="text-sm font-semibold text-indigo-500">/ 20</span>
+                  </div>
+                </div>
+                <button type="button" id="btn-apply-goal-scenario" class="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition-colors">
+                  Appliquer ce scénario
+                </button>
+              </div>
+            `;
+          }
+        }
+
+        // --- CALCUL BLOC B : SIMULATION CROISÉE 2 MATIÈRES ---
+        const itemA = items.find((i) => i.key === state.crossSubjectA);
+        const itemB = items.find((i) => i.key === state.crossSubjectB);
+        const crossTarget = clampGrade(state.crossTarget);
+        const valA = clampGrade(state.crossValueA);
+
+        const pointsWithoutAB = res.totalPoints - itemA.grade * itemA.coef - itemB.grade * itemB.coef;
+        const neededB = (crossTarget * res.totalCoef - pointsWithoutAB - valA * itemA.coef) / itemB.coef;
+
+        let crossDirectMsg = '';
+        if (neededB <= 0) {
+          crossDirectMsg = `
+            Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(valA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>,
+            l'objectif <strong>${formatFr(crossTarget, 1)}/20</strong> est <span class="text-emerald-600 dark:text-emerald-400 font-extrabold">déjà assuré</span> quelle que soit ma note en <strong>${escapeHtml(itemB.shortLabel)}</strong>.
+          `;
+        } else if (neededB > 20) {
+          crossDirectMsg = `
+            Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(valA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>,
+            il est <span class="text-rose-600 dark:text-rose-400 font-extrabold">impossible</span> d'atteindre <strong>${formatFr(crossTarget, 1)}/20</strong> même avec 20/20 en <strong>${escapeHtml(itemB.shortLabel)}</strong> (il faudrait ${formatFr(neededB, 2)}/20).
+          `;
+        } else {
+          crossDirectMsg = `
+            Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(valA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>,
+            il me faut au minimum <span class="text-emerald-600 dark:text-emerald-400 font-extrabold text-lg sm:text-xl">${formatFr(neededB, 2)}/20</span> en <strong>${escapeHtml(itemB.shortLabel)}</strong> pour avoir <strong>${formatFr(crossTarget, 1)}/20</strong>.
+          `;
+        }
+
+        // Trouver la cellule la plus proche des notes actuelles pour la surbrillance
+        const closestA = MATRIX_VALUES.reduce((prev, curr) =>
+          Math.abs(curr - itemA.grade) < Math.abs(prev - itemA.grade) ? curr : prev
+        );
+        const closestB = MATRIX_VALUES.reduce((prev, curr) =>
+          Math.abs(curr - itemB.grade) < Math.abs(prev - itemB.grade) ? curr : prev
+        );
+
+        const matrixRowsHtml = MATRIX_VALUES.map((rowA) => {
+          const cells = MATRIX_VALUES.map((colB) => {
+            const finalG = (pointsWithoutAB + rowA * itemA.coef + colB * itemB.coef) / res.totalCoef;
+            const isCurrent = rowA === closestA && colB === closestB;
+            const cellStyle = getHeatmapCellStyle(finalG);
+            return `
+              <td class="p-0.5">
+                <button
+                  type="button"
+                  data-matrix-a="${rowA}"
+                  title="${escapeHtml(itemA.shortLabel)} ${rowA} / ${escapeHtml(itemB.shortLabel)} ${colB} => ${formatFr(finalG, 2)}/20"
+                  class="w-full py-2 px-1 rounded-lg text-[11px] sm:text-xs font-bold tabular-nums border transition-transform hover:scale-105 ${cellStyle} ${
+                    isCurrent ? 'ring-2 ring-slate-900 dark:ring-white shadow-md scale-[1.03]' : ''
+                  }"
+                >
+                  ${formatFr(finalG, 1)}
+                </button>
+              </td>
+            `;
+          }).join('');
+          return `
+            <tr>
+              <th class="pr-2 py-1 text-right text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">${rowA}/20</th>
+              ${cells}
+            </tr>
+          `;
+        }).join('');
+
+        // Options des menus déroulants Matière A / B
+        const selectOptsA = items
+          .map((i) => `<option value="${i.key}" ${i.key === state.crossSubjectA ? 'selected' : ''}>${escapeHtml(i.label)} (Coef ${i.coef})</option>`)
+          .join('');
+        const selectOptsB = items
+          .map((i) => `<option value="${i.key}" ${i.key === state.crossSubjectB ? 'selected' : ''}>${escapeHtml(i.label)} (Coef ${i.coef})</option>`)
+          .join('');
+
+        container.innerHTML = `
+          <!-- BLOC A : CALCULATEUR D'OBJECTIF INVERSÉ -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">A. Calculateur d'objectif inversé</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Choisissez votre note cible au Bac et cochez les matières à ajuster pour savoir quelle moyenne viser.</p>
+            </div>
+
+            <!-- Cible -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-1">Objectif :</span>
+              ${[10, 12, 14, 16, 18]
+                .map(
+                  (t) => `
+                  <button type="button" data-goal-preset="${t}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                    Math.abs(targetGrade - t) < 0.01
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }">${t}/20</button>
+                `
+                )
+                .join('')}
+              <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1 w-20">
+                <input type="number" min="0" max="20" step="0.25" value="${targetGrade}" id="input-goal-target" class="w-full bg-transparent text-right text-xs font-bold text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+                <span class="text-[11px] text-slate-400 ml-0.5">/20</span>
+              </div>
+            </div>
+
+            <!-- Résultat calculé -->
+            ${goalResultHtml}
+
+            <!-- Raccourcis de sélection -->
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" data-goal-select="term" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/20">
+                Toutes les épreuves de Terminale
+              </button>
+              <button type="button" data-goal-select="spes" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/20">
+                Mes 2 Spécialités
+              </button>
+              <button type="button" data-goal-select="ant" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-500/20">
+                Épreuves anticipées
+              </button>
+              <button type="button" data-goal-select="none" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-rose-500">
+                Tout décocher
+              </button>
+            </div>
+
+            <!-- Grille des matières à cocher -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              ${items
+                .map((it) => {
+                  const checked = state.goalSelectedKeys.includes(it.key);
+                  return `
+                    <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                      checked
+                        ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-400 dark:border-indigo-500/50'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
+                    }">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" data-goal-chk="${it.key}" ${checked ? 'checked' : ''} class="rounded text-indigo-600 focus:ring-indigo-500" />
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(it.shortLabel)}</span>
+                      </div>
+                      <span class="text-[10px] font-bold text-slate-500 shrink-0">c.${it.coef}</span>
+                    </label>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <!-- BLOC B : SIMULATION CROISÉE INTERACTIVE (2 MATIÈRES + MATRICE HEATMAP) -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 dark:text-white">B. Simulation croisée : « Si j'ai X, combien en Y ? »</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Croisez deux matières pour visualiser instantanément toutes les combinaisons possibles.</p>
+            </div>
+
+            <!-- Sélecteurs Matière A, Matière B & Objectif -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Matière A (lignes)</label>
+                <select id="select-cross-a" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  ${selectOptsA}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Matière B (colonnes)</label>
+                <select id="select-cross-b" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  ${selectOptsB}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Objectif Bac (/20)</label>
+                <div class="flex items-center gap-1.5">
+                  <select id="select-cross-target" class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                    <option value="10" ${crossTarget === 10 ? 'selected' : ''}>10/20 — Admis</option>
+                    <option value="12" ${crossTarget === 12 ? 'selected' : ''}>12/20 — Assez Bien</option>
+                    <option value="14" ${crossTarget === 14 ? 'selected' : ''}>14/20 — Bien</option>
+                    <option value="16" ${crossTarget === 16 ? 'selected' : ''}>16/20 — Très Bien</option>
+                    <option value="18" ${crossTarget === 18 ? 'selected' : ''}>18/20 — Félicitations</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1) Simulateur direct avec curseur sur Matière A -->
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div class="text-sm sm:text-base text-slate-800 dark:text-slate-100 leading-relaxed" id="cross-direct-readout">
+                ${crossDirectMsg}
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-500 shrink-0">${escapeHtml(itemA.shortLabel)} :</span>
+                <input type="range" min="0" max="20" step="0.5" value="${valA}" id="slider-cross-a" class="flex-1" />
+                <span id="slider-cross-a-val" class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400 w-12 text-right tabular-nums">${formatFr(valA, 1)}</span>
+              </div>
+            </div>
+
+            <!-- 2) Matrice croisée colorée (Heatmap responsive) -->
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-slate-800 dark:text-slate-200">
+                  Matrice : <span class="text-indigo-600 dark:text-indigo-400">${escapeHtml(itemA.shortLabel)}</span> (lignes) × <span class="text-emerald-600 dark:text-emerald-400">${escapeHtml(itemB.shortLabel)}</span> (colonnes)
+                </span>
+                <span class="text-[11px] text-slate-500">Cellule encadrée = vos notes actuelles</span>
+              </div>
+
+              <div class="overflow-x-auto pb-1">
+                <table class="w-full min-w-[460px] border-collapse">
+                  <thead>
+                    <tr>
+                      <th class="pr-2 pb-2 text-right text-[10px] font-semibold text-slate-400 uppercase">A \ B</th>
+                      ${MATRIX_VALUES.map((v) => `<th class="pb-2 text-center text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums">${v}</th>`).join('')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${matrixRowsHtml}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Légende couleurs -->
+              <div class="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-500/40"></span>&lt;10</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-sky-500/40"></span>10-12</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-teal-500/40"></span>12-14 (AB)</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-500/45"></span>14-16 (B)</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-violet-500/50"></span>16-18 (TB)</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-400/70"></span>≥18 (Fél.)</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // --- ÉVÉNEMENTS BLOC A ---
+        container.querySelectorAll('[data-goal-preset]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            state.goalTarget = Number(e.currentTarget.dataset.goalPreset);
+            saveState();
+            renderTabObjectifs();
+          });
+        });
+
+        document.getElementById('input-goal-target').addEventListener('change', (e) => {
+          state.goalTarget = clampGrade(e.target.value);
+          saveState();
+          renderTabObjectifs();
+        });
+
+        container.querySelectorAll('[data-goal-chk]').forEach((chk) => {
+          chk.addEventListener('change', (e) => {
+            const k = e.target.dataset.goalChk;
+            if (e.target.checked) {
+              if (!state.goalSelectedKeys.includes(k)) state.goalSelectedKeys.push(k);
+            } else {
+              state.goalSelectedKeys = state.goalSelectedKeys.filter((x) => x !== k);
+            }
+            saveState();
+            renderTabObjectifs();
+          });
+        });
+
+        container.querySelectorAll('[data-goal-select]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const mode = e.currentTarget.dataset.goalSelect;
+            const keptIndices = [0, 1, 2].filter((i) => i !== state.droppedSpeIndex);
+            if (mode === 'term') {
+              state.goalSelectedKeys = [`spe${keptIndices[0]}`, `spe${keptIndices[1]}`, 'philo', 'grandOral'];
+            } else if (mode === 'spes') {
+              state.goalSelectedKeys = [`spe${keptIndices[0]}`, `spe${keptIndices[1]}`];
+            } else if (mode === 'ant') {
+              state.goalSelectedKeys = ['frEcrit', 'frOral', 'mathsAnt'];
+            } else {
+              state.goalSelectedKeys = [];
+            }
+            saveState();
+            renderTabObjectifs();
+          });
+        });
+
+        const btnApplyGoal = document.getElementById('btn-apply-goal-scenario');
+        if (btnApplyGoal && canApplyGoal) {
+          btnApplyGoal.addEventListener('click', () => {
+            const roundedNeed = Math.min(20, Math.max(0, Math.round(computedNeededAvg * 100) / 100));
+            createScenarioFromBase(`Objectif ${formatFr(targetGrade, 1)}/20 (${formatFr(roundedNeed, 2)} requis)`, (g, opts) => {
+              state.goalSelectedKeys.forEach((k) => {
+                if (k.startsWith('opt_')) {
+                  const idx = Number(k.replace('opt_', ''));
+                  if (opts[idx]) opts[idx].grade = roundedNeed;
+                } else {
+                  g[k] = roundedNeed;
+                }
+              });
+            });
+            showToast('Scénario créé ! Consultez l\'onglet Scénarios pour le comparer.', 'emerald');
+          });
+        }
+
+        // --- ÉVÉNEMENTS BLOC B ---
+        document.getElementById('select-cross-a').addEventListener('change', (e) => {
+          const newA = e.target.value;
+          if (newA === state.crossSubjectB) {
+            state.crossSubjectB = state.crossSubjectA;
+          }
+          state.crossSubjectA = newA;
+          const newItemA = items.find((i) => i.key === newA);
+          if (newItemA) state.crossValueA = newItemA.grade;
+          saveState();
+          renderTabObjectifs();
+        });
+
+        document.getElementById('select-cross-b').addEventListener('change', (e) => {
+          const newB = e.target.value;
+          if (newB === state.crossSubjectA) {
+            state.crossSubjectA = state.crossSubjectB;
+          }
+          state.crossSubjectB = newB;
+          saveState();
+          renderTabObjectifs();
+        });
+
+        document.getElementById('select-cross-target').addEventListener('change', (e) => {
+          state.crossTarget = Number(e.target.value);
+          saveState();
+          renderTabObjectifs();
+        });
+
+        // Mise à jour fluide du curseur Matière A sans re-rendre toute la matrice
+        document.getElementById('slider-cross-a').addEventListener('input', (e) => {
+          const vA = clampGrade(e.target.value);
+          state.crossValueA = vA;
+          saveState();
+          document.getElementById('slider-cross-a-val').textContent = formatFr(vA, 1);
+
+          const nB = (crossTarget * res.totalCoef - pointsWithoutAB - vA * itemA.coef) / itemB.coef;
+          const readout = document.getElementById('cross-direct-readout');
+          if (nB <= 0) {
+            readout.innerHTML = `Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(vA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>, l'objectif <strong>${formatFr(crossTarget, 1)}/20</strong> est <span class="text-emerald-600 dark:text-emerald-400 font-extrabold">déjà assuré</span> quelle que soit ma note en <strong>${escapeHtml(itemB.shortLabel)}</strong>.`;
+          } else if (nB > 20) {
+            readout.innerHTML = `Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(vA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>, il est <span class="text-rose-600 dark:text-rose-400 font-extrabold">impossible</span> d'atteindre <strong>${formatFr(crossTarget, 1)}/20</strong> même avec 20/20 en <strong>${escapeHtml(itemB.shortLabel)}</strong> (il faudrait ${formatFr(nB, 2)}/20).`;
+          } else {
+            readout.innerHTML = `Si j'ai <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${formatFr(vA, 1)}/20</span> en <strong>${escapeHtml(itemA.shortLabel)}</strong>, il me faut au minimum <span class="text-emerald-600 dark:text-emerald-400 font-extrabold text-lg sm:text-xl">${formatFr(nB, 2)}/20</span> en <strong>${escapeHtml(itemB.shortLabel)}</strong> pour avoir <strong>${formatFr(crossTarget, 1)}/20</strong>.`;
+          }
+        });
+
+        // Clic sur une cellule de la matrice synchronise le curseur Matière A
+        container.querySelectorAll('[data-matrix-a]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const rowA = Number(e.currentTarget.dataset.matrixA);
+            const slider = document.getElementById('slider-cross-a');
+            slider.value = rowA;
+            slider.dispatchEvent(new Event('input'));
+          });
+        });
+      }
+
+      // =====================================================================
+      // IMPORT JSON
+      // =====================================================================
+      document.getElementById('import-json-file').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(String(ev.target.result));
+            const def = getDefaultState();
+            state = {
+              ...def,
+              ...parsed,
+              grades: { ...def.grades, ...(parsed.grades || {}) },
+              options: Array.isArray(parsed.options) ? parsed.options.slice(0, 2) : [],
+              scenarios: Array.isArray(parsed.scenarios) ? parsed.scenarios : [],
+            };
+            saveState();
+            renderActiveTab();
+            showToast('Données importées avec succès !', 'emerald');
+          } catch (err) {
+            showToast('Fichier JSON invalide.', 'rose');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // =====================================================================
+      // INITIALISATION
+      // =====================================================================
+      function init() {
+        initTheme();
+        document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+        document.querySelectorAll('[data-tab]').forEach((btn) => {
+          btn.addEventListener('click', (e) => switchTab(e.currentTarget.dataset.tab));
+        });
+        switchTab(state.activeTab || 'notes');
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
