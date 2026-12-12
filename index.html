@@ -1901,6 +1901,12 @@
         reader.onload = (ev) => {
           try {
             const parsed = JSON.parse(String(ev.target.result));
+            // Refuse un fichier qui n'est pas un export BacLive, au lieu d'écraser les notes
+            if (!parsed || typeof parsed.grades !== 'object' || !parsed.grades ||
+                !Array.isArray(parsed.specialtyNames) || parsed.specialtyNames.length !== 3 ||
+                ![0, 1, 2].includes(parsed.droppedSpeIndex)) {
+              throw new Error('format');
+            }
             const def = getDefaultState();
             state = {
               ...def,
